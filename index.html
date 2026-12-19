@@ -393,6 +393,17 @@ footer address{font-style:normal}
 /* Toque no celular: sem o quadrado de destaque do navegador em volta do lanche */
 *{-webkit-tap-highlight-color:transparent}
 .shot:focus:not(:focus-visible),#assembled:focus:not(:focus-visible){outline:none}
+/* Endereco em campos separados */
+.addr{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 92px;gap:12px}
+.addr[hidden]{display:none}
+.addr legend{padding:0;margin-bottom:10px;font-size:12px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#ddd}
+.addr .f-bairro,.addr .f-ref{grid-column:1/-1}
+/* Observacao de cada lanche na sacola */
+.obs{display:block;margin:10px 0 0 calc(19% + 12px)}
+.obs input{width:100%;font:14px DM,sans-serif;color:#fff;background:#000;border:1px solid #ffffff26;border-radius:10px;padding:9px 12px}
+.obs input::placeholder{color:#777}
+.obs input:focus{outline:none;border-color:#fff;box-shadow:var(--box)}
+.note-list{margin:-2px 0 8px calc(19% + 12px)}
 </style>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
 <filter id="ink" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".42" numOctaves="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 0 0 3.75" result="mask"/><feComposite in="SourceGraphic" in2="mask" operator="in"/></filter>
@@ -523,8 +534,12 @@ footer address{font-style:normal}
   <label><input type="radio" name="mode" value="entrega" checked><span><svg><use href="#i-moto"/></svg>Entrega</span></label>
   <label><input type="radio" name="mode" value="retirada"><span><svg><use href="#i-pin"/></svg>Retirada no local</span></label>
  </div>
- <label class="field" id="addrBox">Endereço de entrega<input id="cAddr" name="address" autocomplete="street-address" maxlength="160" placeholder="Rua, número, bairro e referência"></label>
- <label class="field"><span>Observações <small>(opcional)</small></span><textarea id="cNote" name="note" rows="2" maxlength="300" placeholder="Ex.: sem cebola no Secret House"></textarea></label>
+ <fieldset class="addr" id="addrBox"><legend>Endereço de entrega</legend>
+  <label class="field f-rua">Rua<input id="cRua" name="rua" autocomplete="address-line1" maxlength="100" placeholder="Ex.: Rua Tapajós"></label>
+  <label class="field f-num">Número<input id="cNum" name="numero" maxlength="12" inputmode="text" placeholder="Ex.: 46"></label>
+  <label class="field f-bairro">Bairro<input id="cBairro" name="bairro" autocomplete="address-level3" maxlength="60" placeholder="Ex.: Barra da Lagoa"></label>
+  <label class="field f-ref"><span>Complemento ou referência <small>(opcional)</small></span><input id="cRef" name="referencia" maxlength="100" placeholder="Ex.: casa azul, apto 12"></label>
+ </fieldset>
  <p id="closedNote" hidden></p>
  <p id="cErr" role="alert"></p>
  <button class="pill solid" id="send" type="submit"><svg><use href="#i-wa"/></svg>Enviar pedido pelo WhatsApp</button>
@@ -540,10 +555,10 @@ const menu=CARDAPIO.lanches.map((x,id)=>({id,name:x.nome,tag:x.chamada,desc:x.de
 const money=v=>'R$\u00a0'+v.toFixed(2).replace('.',',')
 const names={B:'Brioche artesanal',F:'Base de brioche tostada',P:'Picles agridoce',R:'Rúcula',T:'Tomate',K:'Bacon crocante',O:'Cebola caramelizada',Q:'Queijo prato',M:'Smash de 160 g',C:'Cheddar cremoso',S:'Molho tártaro da casa',X:'Cebola roxa',L:'Alface',H:'Filé de frango empanado',J:'Geleia de bacon da casa',I:'Anéis de cebola empanados',U:'Ciabatta artesanal',V:'Base de ciabatta tostada',G:'Grão-de-bico 150 g',A:'Maionese da casa',N:'Maionese especial da casa',D:'Ultra smash de 89 g',E:'Ovo frito',Y:'Shimeji salteado no alho',W:'Camembert empanado'}
 // Fotos usadas: atlas de ingredientes (2-5) e recortes por receita (6). As posicoes 0-1 (fotos montadas antigas) nao sao mais incorporadas.
-const images=[null,null,'assets/d9d6.webp','assets/0b43.webp','assets/62fc.webp','assets/sides.webp','assets/layers.webp'].map(src=>{if(!src)return null;let img=new Image();img.src=src;return img})
+const images=[null,null,null,null,null,null,'assets/layers.webp'].map(src=>{if(!src)return null;let img=new Image();img.src=src;return img})
 // Recortes por receita, gerados por recortar.py a partir das fotos em lanches/ (x, y, largura, altura em layers.webp).
 // Receitas sem foto propria usam o atlas compartilhado abaixo.
-const layout={"0": [[0, 0, 330, 122], [332, 0, 277, 58], [611, 0, 355, 79], [968, 0, 274, 74], [1244, 0, 358, 67], [1604, 0, 306, 73], [1912, 0, 319, 78], [2233, 0, 330, 94], [2565, 0, 329, 102]], "1": [[0, 124, 546, 175], [548, 124, 824, 102], [1374, 124, 496, 97], [1872, 124, 553, 109], [2427, 124, 507, 96], [0, 301, 547, 110], [549, 301, 550, 143]], "2": [[1101, 301, 462, 167], [1565, 301, 722, 135], [2289, 301, 468, 93], [2759, 301, 476, 130], [0, 470, 527, 123], [529, 470, 467, 128]], "3": [[998, 470, 498, 163], [1498, 470, 429, 77], [1929, 470, 461, 71], [2392, 470, 575, 120], [0, 635, 532, 99], [534, 635, 650, 133], [1186, 635, 496, 125]], "4": [[1684, 635, 354, 134], [2040, 635, 339, 70], [2381, 635, 346, 118], [2729, 635, 346, 98], [0, 771, 354, 118], [356, 771, 357, 133]], "5": [[715, 771, 494, 169], [1211, 771, 514, 109], [1727, 771, 474, 82], [2203, 771, 514, 95], [2719, 771, 485, 134], [0, 942, 491, 147]], "6": [[493, 942, 402, 139], [897, 942, 384, 77], [1283, 942, 449, 91], [1734, 942, 454, 81], [2190, 942, 389, 82], [2581, 942, 436, 71], [0, 1091, 383, 82], [385, 1091, 431, 69], [818, 1091, 395, 110]], "7": [[1215, 1091, 430, 137], [1647, 1091, 404, 71], [2053, 1091, 446, 89], [2501, 1091, 489, 110], [2992, 1091, 404, 93], [0, 1230, 433, 107], [435, 1230, 441, 107], [878, 1230, 429, 120]], "8": [[1309, 1230, 426, 139], [1737, 1230, 340, 93], [2079, 1230, 440, 89], [2521, 1230, 421, 129], [2944, 1230, 433, 95], [0, 1371, 430, 151]], "9": [[432, 1371, 334, 106], [768, 1371, 387, 88], [1157, 1371, 354, 90], [1513, 1371, 310, 79], [1825, 1371, 329, 81], [2156, 1371, 346, 82], [2504, 1371, 339, 110], [2845, 1371, 347, 122]], "11": [[0, 1524, 354, 144], [356, 1524, 387, 81], [745, 1524, 351, 81], [1098, 1524, 290, 126], [1390, 1524, 347, 78], [1739, 1524, 364, 89], [2105, 1524, 367, 123]]}
+const layout={"0": [[0, 0, 327, 128], [329, 0, 277, 58], [608, 0, 355, 80], [965, 0, 274, 75], [1241, 0, 358, 67], [1601, 0, 306, 73], [1909, 0, 318, 78], [2229, 0, 328, 94], [2559, 0, 327, 103]], "1": [[0, 130, 536, 175], [538, 130, 822, 101], [1362, 130, 495, 96], [1859, 130, 551, 109], [2412, 130, 506, 93], [0, 307, 546, 110], [548, 307, 549, 143]], "2": [[1099, 307, 462, 167], [1563, 307, 722, 135], [2287, 307, 468, 93], [2757, 307, 476, 130], [0, 476, 527, 123], [529, 476, 467, 128]], "3": [[998, 476, 497, 174], [1497, 476, 429, 69], [1928, 476, 460, 71], [2390, 476, 575, 120], [0, 652, 532, 99], [534, 652, 650, 132], [1186, 652, 496, 125]], "4": [[1684, 652, 354, 134], [2040, 652, 339, 70], [2381, 652, 346, 118], [2729, 652, 346, 98], [0, 788, 354, 118], [356, 788, 357, 133]], "5": [[715, 788, 494, 169], [1211, 788, 514, 109], [1727, 788, 474, 82], [2203, 788, 514, 95], [2719, 788, 485, 134], [0, 959, 491, 147]], "6": [[493, 959, 407, 144], [902, 959, 385, 72], [1289, 959, 448, 91], [1739, 959, 454, 82], [2195, 959, 388, 82], [2585, 959, 435, 72], [0, 1108, 383, 81], [385, 1108, 430, 70], [817, 1108, 394, 110]], "7": [[1213, 1108, 430, 137], [1645, 1108, 404, 71], [2051, 1108, 446, 89], [2499, 1108, 489, 110], [2990, 1108, 404, 93], [0, 1247, 433, 107], [435, 1247, 441, 107], [878, 1247, 429, 120]], "8": [[1309, 1247, 426, 139], [1737, 1247, 340, 93], [2079, 1247, 440, 89], [2521, 1247, 421, 129], [2944, 1247, 433, 95], [0, 1388, 430, 151]], "9": [[432, 1388, 339, 115], [773, 1388, 386, 88], [1161, 1388, 354, 89], [1517, 1388, 310, 79], [1829, 1388, 327, 81], [2158, 1388, 345, 83], [2505, 1388, 338, 110], [2845, 1388, 346, 122]], "10": [[0, 1541, 633, 222], [635, 1541, 601, 118], [1238, 1541, 664, 166], [1904, 1541, 638, 190]], "11": [[2544, 1541, 354, 139], [2900, 1541, 387, 81], [0, 1765, 351, 81], [353, 1765, 290, 127], [645, 1765, 347, 79], [994, 1765, 364, 90], [1360, 1765, 367, 123]]}
 // Source rectangle in pixels and width relative to the bread.
 const atlas={
  B:[2,620,18,424,156,1],P:[2,658,177,362,76,.86],R:[2,610,255,450,90,1.06],T:[2,660,346,350,85,.89],K:[2,610,432,455,76,1.14],O:[2,640,510,385,84,.94],Q:[2,631,596,404,91,1],M:[2,626,672,418,115,1.03],F:[2,628,791,418,130,1],
@@ -885,6 +900,9 @@ function go(progress){
 // Extras de cada lanche: addons[chave do lanche] = {indice do extra: quantidade}
 let addons={};try{addons=JSON.parse(localStorage.secretAddons||'{}')}catch{}
 let openPanel=null
+let notes={};try{notes=JSON.parse(localStorage.secretNotes||'{}')}catch{}
+const noteOf=k=>(notes[k]||'').trim()
+const saveNotes=()=>{try{localStorage.secretNotes=JSON.stringify(notes)}catch{}}
 const isBurger=k=>/^\d+$/.test(k)
 const addonsOf=k=>Object.entries(addons[k]||{}).filter(([a,n])=>n>0&&ADD[+a])
 const addonTotal=k=>addonsOf(k).reduce((t,[a,n])=>t+ADD[+a].price*n,0)
@@ -893,7 +911,7 @@ const qtyHtml=(name,n)=>'<div class="quantity"><button type="button" aria-label=
 const cupIcon='<svg class="cup" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12l-1.4 16.2a1 1 0 0 1-1 .8H8.4a1 1 0 0 1-1-.8zM6.5 9h11M14 4l2-2.5"/></svg>'
 function change(key,d){
  cart[key]=(cart[key]||0)+d
- if(cart[key]<=0){delete cart[key];delete addons[key];if(openPanel===key)openPanel=null}
+ if(cart[key]<=0){delete cart[key];delete addons[key];delete notes[key];saveNotes();if(openPanel===key)openPanel=null}
  updateBag()
  // Sacola esvaziada: fecha e volta para a pagina principal
  if(!units()&&dialog.open){dialog.close();setTimeout(()=>go(0),40)}
@@ -904,6 +922,7 @@ function setAddon(key,a,d){
 }
 function updateBag(){
  for(const k of Object.keys(addons))if(!cart[k])delete addons[k]
+ for(const k of Object.keys(notes))if(!cart[k])delete notes[k];saveNotes()
  $('#total').textContent=units()
  try{localStorage.secretOrder=JSON.stringify(cart);localStorage.secretAddons=JSON.stringify(addons)}catch{}
  const list=$('#items'),keep=list.querySelector('.panel')?.scrollTop;list.replaceChildren()
@@ -927,6 +946,12 @@ function updateBag(){
   btn.innerHTML='<svg><use href="#plus"/></svg>Extras'+(count?' <b>'+count+'</b>':'')
   btn.setAttribute('aria-expanded',openPanel===key);btn.onclick=()=>{openPanel=openPanel===key?null:key;updateBag()}
   entry.append(btn)
+  // Observacao deste lanche (ex.: sem cebola), vai junto no pedido do WhatsApp
+  const obs=document.createElement('label');obs.className='obs'
+  obs.innerHTML='<span class="sr">Observação para '+item.name+'</span><input maxlength="140" placeholder="Observação (ex.: sem cebola)">'
+  const oi=obs.querySelector('input');oi.value=notes[key]||''
+  oi.oninput=()=>{notes[key]=oi.value;if(!oi.value)delete notes[key];saveNotes()}
+  entry.append(obs)
   if(openPanel===key){
    const p=document.createElement('div');p.className='panel';p.setAttribute('role','group');p.setAttribute('aria-label','Extras para '+item.name)
    p.innerHTML='<p class="hint">Adicione ingredientes ao '+item.name+(q>1?' (vale para os '+q+' lanches juntos: escolha a quantidade total)':'')+'.</p>'+
@@ -964,35 +989,41 @@ function add(i,btn){
 // Pedido pronto para o WhatsApp da casa: itens, total, nome, entrega ou retirada e observacoes.
 const WHATS='5512981329829'
 let client={};try{client=JSON.parse(localStorage.secretClient||'{}')}catch{}
-const form=$('#checkout'),cName=$('#cName'),cAddr=$('#cAddr'),cNote=$('#cNote')
-cName.value=client.name||'';cAddr.value=client.address||''
+const form=$('#checkout'),cName=$('#cName'),cRua=$('#cRua'),cNum=$('#cNum'),cBairro=$('#cBairro'),cRef=$('#cRef')
+cName.value=client.name||'';cRua.value=client.rua||'';cNum.value=client.num||'';cBairro.value=client.bairro||'';cRef.value=client.ref||''
 if(client.mode)form.mode.value=client.mode
 const syncMode=()=>{$('#addrBox').hidden=form.mode.value!=='entrega'}
 form.addEventListener('change',syncMode);syncMode()
 function orderText(){
  const lines=Object.entries(cart).flatMap(([k,n])=>[n+'x '+itemOf(k).name+' — '+money(itemOf(k).price*n)]
-  .concat(addonsOf(k).map(([a,m])=>'   + '+m+'x '+ADD[+a].name+' — '+money(ADD[+a].price*m))))
- const delivery=form.mode.value==='entrega'?'*Entrega:* '+cAddr.value.trim():'*Retirada no local*'
+  .concat(addonsOf(k).map(([a,m])=>'   + '+m+'x '+ADD[+a].name+' — '+money(ADD[+a].price*m)))
+  .concat(noteOf(k)?['   _Obs.: '+noteOf(k)+'_']:[]))
+ const v=el=>el.value.trim()
+ const delivery=form.mode.value==='entrega'?'*Entrega:* '+v(cRua)+', '+v(cNum)+' — '+v(cBairro)+(v(cRef)?'\n*Referência:* '+v(cRef):''):'*Retirada no local*'
  return ['*Novo pedido — Secret House Burger*','',...lines,'','*Total dos itens: '+money(totalPrice())+'*','','*Nome:* '+cName.value.trim(),delivery]
-  .concat(cNote.value.trim()?['*Observações:* '+cNote.value.trim()]:[]).join('\n').replace(/\u00a0/g,' ')
+  .join('\n').replace(/\u00a0/g,' ')
 }
 function invalid(el,msg){el.setAttribute('aria-invalid','true');el.focus();$('#cErr').textContent=msg;return false}
 function check(){
- [cName,cAddr].forEach(el=>el.removeAttribute('aria-invalid'));$('#cErr').textContent=''
+ [cName,cRua,cNum,cBairro].forEach(el=>el.removeAttribute('aria-invalid'));$('#cErr').textContent=''
  if(!cName.value.trim())return invalid(cName,'Informe seu nome para o pedido.')
- if(form.mode.value==='entrega'&&cAddr.value.trim().length<6)return invalid(cAddr,'Informe o endereço de entrega.')
+ if(form.mode.value==='entrega'){
+  if(cRua.value.trim().length<3)return invalid(cRua,'Informe a rua para a entrega.')
+  if(!cNum.value.trim())return invalid(cNum,'Informe o número da casa (ou s/n).')
+  if(cBairro.value.trim().length<2)return invalid(cBairro,'Informe o bairro para a entrega.')
+ }
  return true
 }
 form.onsubmit=e=>{
  e.preventDefault()
  if(!Object.keys(cart).length||!check())return
- try{localStorage.secretClient=JSON.stringify({name:cName.value.trim(),address:cAddr.value.trim(),mode:form.mode.value})}catch{}
+ try{localStorage.secretClient=JSON.stringify({name:cName.value.trim(),rua:cRua.value.trim(),num:cNum.value.trim(),bairro:cBairro.value.trim(),ref:cRef.value.trim(),mode:form.mode.value})}catch{}
  const url='https://wa.me/'+WHATS+'?text='+encodeURIComponent(orderText())
  medir('whatsapp_order',{value:totalPrice(),currency:'BRL',items:units()})
  if(!window.open(url,'_blank','noopener'))location.href=url
  $('#sent').hidden=false
 }
-$('#clear').onclick=()=>{cart={};addons={};openPanel=null;cNote.value='';$('#sent').hidden=true;updateBag();dialog.close();setTimeout(()=>go(0),40)}
+$('#clear').onclick=()=>{cart={};addons={};notes={};openPanel=null;$('#sent').hidden=true;updateBag();dialog.close();setTimeout(()=>go(0),40)}
 $('#browse').onclick=()=>{dialog.close();setTimeout(()=>go(1),40)}
 $('#copy').onclick=async()=>{
  const txt=orderText()
@@ -1116,7 +1147,7 @@ const loadedImg=im=>Promise.race([im.decode().catch(()=>{}),new Promise(r=>im.co
 const started=Promise.all([loadedImg(images[6]),document.fonts.ready]).then(()=>{
  shelf();catalog();pick(0);updateBag();ready=true;resize();home();updateShelf();intro();loop(performance.now())
 })
-Promise.all([started,...images.slice(2,6).map(loadedImg)]).then(()=>{
+Promise.all([started,...images.slice(2,6).filter(Boolean).map(loadedImg)]).then(()=>{
  all.filter(a=>a.dataset.id==='10').forEach(a=>miniature(a.querySelector('canvas'),10,640,560));updateBag()
  if(panel.open&&current===10&&!slide){pick(10);dirty=true}
 })
