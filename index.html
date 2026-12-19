@@ -949,10 +949,11 @@ function feeFor(bairro,num){
  if(!hits.length)hits=list.filter(b=>b.key.startsWith(q)||q.startsWith(b.key))
  const keys=[...new Set(hits.map(b=>b.key))];if(keys.length!==1)return null
  if(hits.length>1){const n=parseInt(String(num).replace(/\D/g,''))||0;const after=hits.find(b=>/após/.test(b.nome)),upto=hits.find(b=>/até/.test(b.nome));return (n>1500&&after)?after:upto||hits[0]}
+ if(/até nº 3\.000/.test(hits[0].nome)){const n=parseInt(String(num).replace(/\D/g,''))||0;if(n>3000)return null}
  return hits[0]
 }
 function deliveryFee(){if(typeof form==='undefined'||form.mode.value!=='entrega')return 0;const f=feeFor($('#cBairro').value,$('#cNum').value);return f?f.taxa:0}
-function paintSum(){const info=$('#feeInfo');if(info&&typeof form!=='undefined'){const f=feeFor(cBairro.value,cNum.value);info.textContent=f?'Taxa de entrega para '+f.nome+': '+money(f.taxa):cBairro.value.trim().length>1?'Não achamos esse bairro na tabela: a taxa será confirmada pelo WhatsApp.':'A taxa de entrega depende do bairro. Digite o seu bairro para ver o valor.'}
+function paintSum(){const info=$('#feeInfo');if(info&&typeof form!=='undefined'){const f=feeFor(cBairro.value,cNum.value);info.textContent=f?'Taxa de entrega para '+f.nome+': '+money(f.taxa):cBairro.value.trim().length>1?'Taxa de entrega a confirmar pelo WhatsApp para esse endereço.':'A taxa de entrega depende do bairro. Digite o seu bairro para ver o valor.'}
  const sum=$('#bagSum');if(!sum)return;const fee=deliveryFee(),ent=typeof form!=='undefined'&&form.mode.value==='entrega'
  sum.innerHTML=(ent?'<div class="fee-row"><span>Taxa de entrega'+(fee?'':' (a confirmar)')+'</span><span>'+(fee?money(fee):'—')+'</span></div>':'')+'<span>Total</span><strong>'+money(totalPrice()+fee)+'</strong>'}
 function updateBag(){
@@ -1036,7 +1037,7 @@ function orderText(){
   .concat(noteOf(k)?['   _Obs.: '+noteOf(k)+'_']:[]))
  const v=el=>el.value.trim()
  const delivery=form.mode.value==='entrega'?'*Entrega:* '+v(cRua)+', '+v(cNum)+' — '+v(cBairro)+(v(cRef)?'\n*Referência:* '+v(cRef):''):'*Retirada no local*'
- return ['*Novo pedido — Secret House Burger*','',...lines,'','*Total dos itens: '+money(totalPrice())+'*',...(form.mode.value==='entrega'?(deliveryFee()?['*Taxa de entrega ('+feeFor(v(cBairro),v(cNum)).nome+'):* '+money(deliveryFee()),'*Total com entrega: '+money(totalPrice()+deliveryFee())+'*']:['_Taxa de entrega: a confirmar (bairro fora da tabela)._']):[]),'','*Nome:* '+cName.value.trim(),delivery]
+ return ['*Novo pedido — Secret House Burger*','',...lines,'','*Total dos itens: '+money(totalPrice())+'*',...(form.mode.value==='entrega'?(deliveryFee()?['*Taxa de entrega ('+feeFor(v(cBairro),v(cNum)).nome+'):* '+money(deliveryFee()),'*Total com entrega: '+money(totalPrice()+deliveryFee())+'*']:['_Taxa de entrega: a confirmar._']):[]),'','*Nome:* '+cName.value.trim(),delivery]
   .join('\n').replace(/\u00a0/g,' ')
 }
 function invalid(el,msg){el.setAttribute('aria-invalid','true');el.focus();$('#cErr').textContent=msg;return false}
