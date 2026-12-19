@@ -1,0 +1,4 @@
+# Demonstracao: a pagina tem <meta name="robots" content="noindex, nofollow">.
+# O rastreamento fica liberado para que os buscadores leiam esse noindex.
+User-agent: *
+Allow: /
