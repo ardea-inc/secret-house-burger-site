@@ -682,7 +682,13 @@ function catalog(){
  const set=()=>grid.children[extras.length].offsetLeft-grid.children[0].offsetLeft
  let gratio=1
  const wrap=()=>{const s=set();if(s<=0)return;if(grid.scrollLeft<s*.5)grid.scrollLeft+=s;else if(grid.scrollLeft>s*1.5)grid.scrollLeft-=s;gratio=grid.scrollLeft/s}
- grid.addEventListener('scroll',wrap,{passive:true})
+ // No celular (encaixe por toque) so volta para a copia do meio depois que a faixa para,
+ // para nao cortar o arraste nem o encaixe no meio do caminho.
+ let gtouch=false,gtimer=0
+ grid.addEventListener('touchstart',()=>{gtouch=true},{passive:true})
+ grid.addEventListener('touchend',()=>{gtouch=false;clearTimeout(gtimer);gtimer=setTimeout(settle,160)},{passive:true})
+ const settle=()=>{if(gtouch)return;const s=set();if(s<=0)return;const before=grid.style.scrollSnapType;grid.style.scrollSnapType='none';wrap();grid.style.scrollSnapType=before}
+ grid.addEventListener('scroll',()=>{if(getComputedStyle(grid).scrollSnapType.startsWith('none')){wrap();return}const s=set();if(s>0)gratio=grid.scrollLeft/s;clearTimeout(gtimer);gtimer=setTimeout(settle,160)},{passive:true})
  new ResizeObserver(()=>{const s=set();if(s>0)grid.scrollLeft=gratio*s}).observe(grid)
  // Mouse no canto da faixa faz os itens passarem para o lado, como na fileira de lanches.
  grid.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const r=grid.getBoundingClientRect(),zone=Math.min(170,r.width*.13);gridEdge=e.clientX>r.right-zone?(e.clientX-r.right+zone)/zone:e.clientX<r.left+zone?-(r.left+zone-e.clientX)/zone:0})
