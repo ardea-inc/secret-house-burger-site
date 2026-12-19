@@ -424,7 +424,7 @@ footer address{font-style:normal}
 <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.6 2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8Z"/></symbol>
 <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 17 17 7M8.5 7H17v8.5"/></symbol>
 </defs></svg>
-<video id="bg" src="assets/fundo.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
+<video id="bg" data-src="assets/fundo.mp4" autoplay muted loop playsinline preload="auto" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
 <header>
 <button class="brand" data-go="0" aria-label="Secret House Burger — Início"><img src="assets/logo.webp" width="589" height="404" alt="Secret House Burger" decoding="async"></button>
 <nav><button data-go="0" class="active">Início</button><button data-go="1">Cardápio</button><button data-go="2">A casa</button></nav>
@@ -675,7 +675,7 @@ function catalog(){
  for(let copy=0;copy<3;copy++)for(const x of extras){
   const a=document.createElement('article'),real=copy===1;a.className='extra'
   if(!real)a.setAttribute('aria-hidden','true')
-  a.innerHTML='<div class="product"><img src="'+x.img+'" loading="lazy" decoding="async" alt="'+(real?x.name:'')+'"><h3>'+x.name+'</h3></div><p>'+x.desc+'</p><div class="line"><span class="price">'+money(x.price)+'</span><button class="pill" aria-label="Adicionar '+x.name+' ao pedido">Adicionar <svg><use href="#plus"/></svg></button></div>'
+  a.innerHTML='<div class="product"><img src="'+x.img+'" decoding="async" alt="'+(real?x.name:'')+'"><h3>'+x.name+'</h3></div><p>'+x.desc+'</p><div class="line"><span class="price">'+money(x.price)+'</span><button class="pill" aria-label="Adicionar '+x.name+' ao pedido">Adicionar <svg><use href="#plus"/></svg></button></div>'
   if(!real)a.querySelector('.pill').tabIndex=-1
   a.querySelector('.pill').onclick=e=>add(x.key,e.currentTarget)
   grid.append(a)
@@ -792,7 +792,7 @@ function piece(k,rid,index){
  const [im,sx,sy,sw,sh,rw]=own?[6,...own[index],own[index][2]/own[0][2]]:atlas[k]
  const img=document.createElement('canvas')
  img.width=sw;img.height=sh
- const ctx=img.getContext('2d')
+ const ctx=img.getContext('2d',{willReadFrequently:true})
  // Exclude tips of overlapping cheese in the source sheet.
  if(!own&&(k==='M'||k==='D'||k==='H'||k==='Q')){
    ctx.beginPath()
@@ -1117,11 +1117,14 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape')closeNav()})
 for(const ev of ['pointerdown','keydown','wheel','touchstart'])window.addEventListener(ev,()=>{moved=true;skipIntro()},{capture:true,passive:true})
 window.addEventListener('resize',resize);window.addEventListener('scroll',()=>{closeNav();$$('nav button').forEach((b,i)=>b.classList.toggle('active',i===(scrollY+H*.45>$('#casa').offsetTop?2:scrollY>H*.65?1:0)))},{passive:true})
 // Com movimento reduzido o fundo fica parado.
-const bg=$('#bg');bg.muted=true;bg.defaultMuted=true
+const bg=$('#bg');bg.muted=true;bg.defaultMuted=true;bg.playsInline=true
 function bgMotion(){if(reduce.matches)bg.pause();else if(bg.paused)bg.play().catch(()=>{})}
-// Celulares em economia de energia bloqueiam o play automatico: tenta de novo no primeiro toque ou rolagem.
-const bgRetry=()=>{if(!reduce.matches&&bg.paused)bg.play().then(()=>{['pointerdown','touchstart','scroll','keydown'].forEach(e=>removeEventListener(e,bgRetry))}).catch(()=>{})}
-;['pointerdown','touchstart','scroll','keydown'].forEach(e=>addEventListener(e,bgRetry,{passive:true}))
+// Celulares em economia de bateria ou de dados bloqueiam o play automatico. O navegador so libera
+// o play dentro de um toque de verdade (touchend/click/pointerup), entao tenta de novo nesses eventos.
+const bgEvents=['touchend','pointerup','click','keydown']
+const bgRetry=()=>{if(reduce.matches||!bg.paused)return;bg.play().then(()=>bgEvents.forEach(e=>removeEventListener(e,bgRetry,true))).catch(()=>{})}
+bgEvents.forEach(e=>addEventListener(e,bgRetry,{capture:true,passive:true}))
+bg.addEventListener('canplay',bgMotion)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)bgMotion()})
 reduce.addEventListener('change',bgMotion)
 // Ano do rodape sempre atualizado e entrada suave dos blocos da secao "A casa".
@@ -1164,6 +1167,8 @@ resize()
 const loadedImg=im=>Promise.race([im.decode().catch(()=>{}),new Promise(r=>im.complete&&im.naturalWidth?r():(im.addEventListener('load',r,{once:true}),im.addEventListener('error',r,{once:true})))])
 const started=Promise.all([loadedImg(images[6]),document.fonts.ready]).then(()=>{
  shelf();catalog();pick(0);updateBag();ready=true;resize();home();updateShelf();intro();loop(performance.now())
+ // Depois dos lanches: video de brasas e fotos dos outros itens (prontas antes de girar o carrossel).
+ if(!bg.src)bg.src=bg.dataset.src
  bgMotion()
 })
 Promise.all([started,...images.slice(2,6).filter(Boolean).map(loadedImg)]).then(()=>{
