@@ -390,6 +390,9 @@ footer address{font-style:normal}
 .addone{width:34px;height:34px;border:1px solid #ffffff73;border-radius:50%;display:grid;place-items:center;flex:none}.addone svg{width:16px;height:16px}
 .addone:hover{background:#fff;color:#000}
 @media (prefers-reduced-motion:reduce){#total.bump{animation:none}}
+/* Toque no celular: sem o quadrado de destaque do navegador em volta do lanche */
+*{-webkit-tap-highlight-color:transparent}
+.shot:focus:not(:focus-visible),#assembled:focus:not(:focus-visible){outline:none}
 </style>
 <svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg"><defs>
 <filter id="ink" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency=".42" numOctaves="3" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -4 0 0 0 3.75" result="mask"/><feComposite in="SourceGraphic" in2="mask" operator="in"/></filter>
@@ -693,21 +696,34 @@ const SLIDE=1050
 let slide=null,oldTiles=[]
 const ghostLabels=document.createElement('div')
 ghostLabels.id='ghostLabels';ghostLabels.setAttribute('aria-hidden','true');ghostLabels.style.cssText='position:absolute;inset:0;pointer-events:none'
+// inversa de smoother(): para continuar a animacao do ponto exato onde o dedo soltou
+const unsmooth=e=>{let a=0,b=1;for(let i=0;i<22;i++){const m=(a+b)/2;smoother(m)<e?a=m:b=m}return(a+b)/2}
 function slideState(now){
- const t=clamp((now-slide.start)/SLIDE),e=smoother(t)
+ let p=slide.p
+ if(slide.back){const k=clamp((now-slide.back.start)/slide.back.dur);p=slide.back.p0*(1-ease(k))}
+ const t=p!=null?unsmooth(clamp(p)):clamp((now-slide.start)/(slide.dur||SLIDE)),e=p!=null?clamp(p):smoother(t)
  return {t,e,outPhase:slide.from*(1-smoother(clamp(t/.62))),inPhase:clamp((t-.22)/.78),
   outAlpha:1-smoother(clamp((t-.45)/.55)),inAlpha:smoother(clamp(t/.35))}
 }
-function carousel(id,dir){
+function carousel(id,dir,manual){
  const now=performance.now()
  const from=slide?slideState(now).inPhase:progress
  if(!ghostLabels.isConnected)$('#labels').before(ghostLabels)
  ghostLabels.replaceChildren(...$('#labels').children)
  oldTiles=tiles
+ const oldId=current
  pick(id);progress=1;target=1
- slide={dir,start:now,from}
+ slide={dir,start:now,from,oldId,p:manual?0:null}
  $('#layers h2').animate([{opacity:0,transform:'translateX('+dir*40+'px)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'})
  dirty=true
+}
+// Desfaz a troca: o lanche anterior volta ao centro como estava
+function cancelSlide(){
+ if(!slide)return
+ const {oldId,from}=slide
+ slide=null;oldTiles=[];ghostLabels.replaceChildren()
+ pick(oldId);progress=from;target=1;dirty=true
+ $('#layers h2').getAnimations().forEach(a=>a.cancel())
 }
 function endSlide(){
  if(!slide)return
@@ -770,7 +786,8 @@ function piece(k,rid,index){
  }
  ctx.putImageData(pixels,0,0)
  const part={img,width:rw,height:rw*sh/sw,contact:contact[k]}
- pieces.set(key,part)
+ // So guarda a peca se a imagem de origem ja carregou; senao ela sairia vazia para sempre
+ const src=images[im];if(src&&src.complete&&src.naturalWidth)pieces.set(key,part)
  return part
 }
 // Measure the assembled stack once, then interpolate centers only.
@@ -795,7 +812,8 @@ function render(now=performance.now()){
   const s=slideState(now),d=slide.dir*W*.62
   drawSet(ctx,oldTiles,s.outPhase,W/2-d*s.e,W,H,s.outAlpha)
   drawSet(ctx,tiles,s.inPhase,W/2+d*(1-s.e),W,H,s.inAlpha)
-  if(s.t>=1){slide=null;oldTiles=[];ghostLabels.replaceChildren();progress=1}
+  if(slide.back&&now-slide.back.start>=slide.back.dur)cancelSlide()
+  else if(slide.p==null&&s.t>=1){slide=null;oldTiles=[];ghostLabels.replaceChildren();progress=1}
  }else drawSet(ctx,tiles,progress,W/2,W,H,1)
 }
 function drawSet(ctx,set,phase,x,W,H,alpha){
@@ -988,16 +1006,56 @@ $('#hamb').onclick=()=>$('#hamb').setAttribute('aria-expanded',$('nav').classLis
 $$('[data-go]').forEach(b=>b.onclick=()=>go(+b.dataset.go))
 track.addEventListener('scroll',updateShelf,{passive:true})
 $$('[data-recipe]').forEach(b=>b.onclick=()=>showRecipe(current))
-// Arrastar para o lado dentro da janela troca de lanche (carrossel); um toque sem arraste fecha.
+// Arrastar para o lado dentro da janela troca de lanche acompanhando o dedo:
+// o lanche atual sai e o proximo entra na mesma medida do arraste. Ao soltar, completa a troca
+// se passou de um terco ou se o gesto foi rapido; senao, o lanche volta para o lugar.
 let drag=null,dragged=false
-panel.addEventListener('pointerdown',e=>{if(e.target.closest('button:not(#assembled)'))return;drag={x:e.clientX,y:e.clientY,id:e.pointerId};dragged=false})
-panel.addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>12)dragged=true})
-panel.addEventListener('pointerup',e=>{
- if(!drag||e.pointerId!==drag.id)return
- const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag=null
- if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2&&target){const dir=dx<0?1:-1;showRecipe(current+dir,dir)}
+const stopBack=()=>{if(slide&&slide.back)cancelSlide()}
+panel.addEventListener('pointerdown',e=>{
+ if(e.target.closest('button:not(#assembled)'))return
+ drag={x:e.clientX,y:e.clientY,id:e.pointerId,mode:null,hist:[[e.clientX,e.timeStamp]]};dragged=false
 })
-panel.addEventListener('pointercancel',()=>{drag=null})
+panel.addEventListener('pointermove',e=>{
+ if(!drag||e.pointerId!==drag.id)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+ if(Math.hypot(dx,dy)>12)dragged=true
+ drag.hist.push([e.clientX,e.timeStamp]);if(drag.hist.length>8)drag.hist.shift()
+ if(!drag.mode){
+  if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(dy)*1.2)return
+  if(!target||progress<.5||reduce.matches||!ready){drag.mode='simple';return}
+  stopBack();if(slide)endSlide()
+  drag.mode='follow';drag.x=e.clientX
+ }
+ if(drag.mode!=='follow')return
+ const d=e.clientX-drag.x,dir=d<0?1:-1
+ if(!d){if(slide)cancelSlide();return}
+ // trocou de lado no meio do gesto: desfaz e comeca a troca para o outro lado
+ if(slide&&slide.dir!==dir)cancelSlide()
+ if(!slide){panel.style.opacity=1;carousel(current+dir,dir,true)}
+ slide.p=clamp(Math.abs(d)/(panel.clientWidth*.62));dirty=true
+})
+function release(e,cancelled){
+ if(!drag||e.pointerId!==drag.id)return
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y,mode=drag.mode,h=drag.hist
+ drag=null
+ if(mode==='simple'&&!cancelled){
+  if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(dy)*1.2&&target){const dir=dx<0?1:-1;showRecipe(current+dir,dir)}
+  return
+ }
+ if(mode!=='follow'||!slide||slide.p==null)return
+ const [x0,t0]=h[0],[x1,t1]=h[h.length-1]
+ const v=t1>t0?(x1-x0)/(t1-t0):0 // px por ms
+ const fling=Math.abs(v)>.35&&Math.sign(v)===-slide.dir
+ const now=performance.now(),p=slide.p
+ if(!cancelled&&(p>.33||fling)){
+  // segue sozinho dali ate o fim, sem salto
+  const t=unsmooth(p),rest=fling?Math.max(.45,1-Math.min(1,Math.abs(v)/2.5)):1
+  slide.p=null;slide.dur=SLIDE*rest;slide.start=now-t*slide.dur
+ }else slide.back={start:now,p0:p,dur:Math.max(160,320*p/.33)}
+ lastTime=now;dirty=true
+}
+panel.addEventListener('pointerup',e=>release(e,false))
+panel.addEventListener('pointercancel',e=>release(e,true))
 $('#assembled').onclick=()=>{if(dragged){dragged=false;return}target?hideRecipe():showRecipe(current)}
 $('#dismiss').onclick=hideRecipe
 panel.oncancel=e=>{e.preventDefault();hideRecipe()}
@@ -1060,6 +1118,7 @@ const started=Promise.all([loadedImg(images[6]),document.fonts.ready]).then(()=>
 })
 Promise.all([started,...images.slice(2,6).map(loadedImg)]).then(()=>{
  all.filter(a=>a.dataset.id==='10').forEach(a=>miniature(a.querySelector('canvas'),10,640,560));updateBag()
+ if(panel.open&&current===10&&!slide){pick(10);dirty=true}
 })
 
 // Google Analytics 4 opcional (site.config.json > ga4). So carrega depois que a pessoa aceita os cookies (LGPD).
